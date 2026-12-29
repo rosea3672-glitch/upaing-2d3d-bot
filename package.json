@@ -1,0 +1,11 @@
+{
+  "name": "upaing-2d-ai-bot",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "puppeteer": "^23.6.0"
+  }
+}
