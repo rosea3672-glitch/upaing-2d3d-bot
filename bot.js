@@ -14,6 +14,123 @@ const MANUAL_MODE = (process.env.MANUAL_MODE || "").trim();
 
 const POWER = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4];
 const NATKHAT = { 0: 7, 7: 0, 1: 8, 8: 1, 2: 4, 4: 2, 3: 5, 5: 3, 6: 9, 9: 6 };
+const MYANMAR_DAYS = [
+  "တနင်္ဂနွေနေ့",
+  "တနင်္လာနေ့",
+  "အင်္ဂါနေ့",
+  "ဗုဒ္ဓဟူးနေ့",
+  "ကြာသပတေးနေ့",
+  "သောကြာနေ့",
+  "စနေနေ့"
+];
+
+// === မနက်ပိုင်း နှုတ်ခွန်းဆက်စာများ ===
+const MORNING_QUOTES = [
+  {
+    title: "မင်္ဂလာနံနက်ခင်းလေးပါ",
+    main: "နိုးထသည့် နံနက်ခင်းတိုင်း\nကိုယ်စိတ်နှစ်ဖြာ\nရွှင်လန်းချမ်းမြေ့ပါစေ",
+    bottom: "ခက်ခဲကြပ်တည်းမှု မှန်သမျှကင်းဝေး၍\nအေးငြိမ်းချမ်းသာ ရှိပါစေ"
+  },
+  {
+    title: "မင်္ဂလာနံနက်ခင်းပါ",
+    main: "ယနေ့တစ်နေ့တာလုံး\nစိတ်ချမ်းသာ ကိုယ်ကျန်းမာ၍\nလိုရာဆန္ဒ ပြည့်ဝပါစေ",
+    bottom: "ကံကောင်းခြင်း လာဘ်လာဘများ\nတိုးပွားရရှိကြပါစေ"
+  },
+  {
+    title: "သာယာသော နံနက်ခင်းပါ",
+    main: "မေတ္တာတရား လွှမ်းခြုံ၍\nအေးချမ်းပျော်ရွှင်သော\nနေ့သစ်လေး ဖြစ်ပါစေ",
+    bottom: "ဘေးအန္တရာယ်အပေါင်းမှ ကင်းဝေးပြီး\nအလုပ်အကိုင်များ အောင်မြင်ပါစေ"
+  },
+  {
+    title: "မင်္ဂလာရှိသော နံနက်ခင်းပါ",
+    main: "နံနက်ခင်း နေရောင်ခြည်နှင့်အတူ\nကျက်သရေမင်္ဂလာအပေါင်း\nပြည့်စုံကြပါစေ",
+    bottom: "စိတ်၏ချမ်းသာခြင်း ကိုယ်၏ကျန်းမာခြင်း\nအစဉ်ထာဝရ ပိုင်ဆိုင်ပါစေ"
+  },
+  {
+    title: "မင်္ဂလာနံနက်ခင်းလေးပါ",
+    main: "သွားလေရာ လာလေရာတိုင်း\nအဆင်ပြေ ချောမွေ့၍\nမိတ်ကောင်းဆွေကောင်း တွေ့ပါစေ",
+    bottom: "စီးပွားလာဘ်လာဘ ဒီရေအလား\nတိုးတက်ကြွယ်ဝကြပါစေ"
+  },
+  {
+    title: "အေးချမ်းသော နံနက်ခင်းပါ",
+    main: "ရတနာသုံးပါး ကျေးဇူးတော်ကြောင့်\nအပူအပင် မှန်သမျှကင်းဝေး၍\nစိတ်အေးချမ်းသာ ရှိပါစေ",
+    bottom: "ကောင်းကျိုးလိုအင် ဆန္ဒအဝဝ\nပြည့်ဝကြပါစေ"
+  },
+  {
+    title: "မင်္ဂလာနံနက်ခင်းပါ",
+    main: "နေ့သစ်တိုင်းမှာ အပြုံးများနှင့်\nကျန်းမာပျော်ရွှင်စွာ\nဖြတ်သန်းနိုင်ကြပါစေ",
+    bottom: "ကြံစည်သမျှ လုပ်ကိုင်သမျှ\nအောင်မြင်ဖြစ်ထွန်းပါစေ"
+  },
+  {
+    title: "ရွှင်လန်းသော နံနက်ခင်းပါ",
+    main: "ချစ်ခင်ရသူ မိသားစုနှင့်အတူ\nစိတ်ချမ်းသာ ကိုယ်ချမ်းသာ\nအစဉ်ရှိကြပါစေ",
+    bottom: "ကံကောင်းခြင်း သတင်းကောင်းများ\nယနေ့ ရောက်ရှိလာပါစေ"
+  },
+  {
+    title: "မင်္ဂလာနံနက်ခင်းလေးပါ",
+    main: "အခက်အခဲမှန်သမျှ ကျော်လွှားနိုင်၍\nလုပ်ငန်းကိုင်ငန်းအားလုံး\nအောင်မြင်တိုးတက်ပါစေ",
+    bottom: "လာဘ်ရွှင်ငွေဝင် ကံဇာတာများ\nမြင့်မားကြပါစေ"
+  },
+  {
+    title: "ကျက်သရေရှိသော နံနက်ခင်းပါ",
+    main: "မေတ္တာစိတ်ဖြင့် နေ့သစ်ကိုစတင်၍\nအေးငြိမ်းချမ်းမြေ့သော\nနေ့ရက်လေး ဖြစ်ပါစေ",
+    bottom: "ရောဂါဘယ ကင်းဝေးပြီး\nသက်ရှည်ကျန်းမာ ရှိကြပါစေ"
+  }
+];
+
+// === ညပိုင်း နှုတ်ခွန်းဆက်စာများ ===
+const NIGHT_QUOTES = [
+  {
+    title: "မင်္ဂလာညချမ်းလေးပါ",
+    main: "တစ်နေ့တာ ပင်ပန်းသမျှ\nပြေပျောက်အေးချမ်း၍\nနှစ်ခြိုက်စွာ အိပ်စက်နိုင်ပါစေ",
+    bottom: "ကောင်းသော အိပ်မက်လှလှများဖြင့်\nအေးငြိမ်းချမ်းသာ ရှိပါစေ"
+  },
+  {
+    title: "အေးချမ်းသော ညချမ်းပါ",
+    main: "အပူအပင် သောကများကင်းဝေး၍\nစိတ်အေးချမ်းသာစွာ\nအနားယူနိုင်ကြပါစေ",
+    bottom: "မနက်ဖြန်အတွက် အားအင်သစ်များ\nပြည့်ဝကြပါစေ"
+  },
+  {
+    title: "မင်္ဂလာညချမ်းပါ",
+    main: "မေတ္တာတရား အေးရိပ်အောက်မှာ\nကိုယ်စိတ်နှစ်ဖြာ ချမ်းသာစွာ\nအိပ်စက်အနားယူပါစေ",
+    bottom: "ဘေးရန်ခပ်သိမ်း ကင်းငြိမ်းပြီး\nအိပ်မက်ကောင်းများ မက်ပါစေ"
+  },
+  {
+    title: "သာယာသော ညချမ်းလေးပါ",
+    main: "ညအချိန်ခါ အေးမြမှုနှင့်အတူ\nစိတ်နှလုံး အေးချမ်းကြည်လင်\nရှိကြပါစေ",
+    bottom: "မနက်ဖြန်တိုင်းဟာ ကံကောင်းခြင်းများ\nယူဆောင်လာပါစေ"
+  },
+  {
+    title: "မင်္ဂလာညချမ်းလေးပါ",
+    main: "ရတနာသုံးပါး အရိပ်အောက်မှာ\nလုံခြုံအေးချမ်းစွာ\nအိပ်စက်နိုင်ကြပါစေ",
+    bottom: "ချစ်ရသူများနှင့်အတူ\nအစဉ်ကျန်းမာ ပျော်ရွှင်ပါစေ"
+  },
+  {
+    title: "ကောင်းသောညလေး ဖြစ်ပါစေ",
+    main: "ယနေ့တစ်နေ့တာ ကုသိုလ်ကောင်းမှုများ\nဝမ်းမြောက်စွာ ဆင်ခြင်ရင်း\nအေးချမ်းစွာ အနားယူပါစေ",
+    bottom: "စိတ်ချမ်းသာ ကိုယ်ကျန်းမာ\nအစဉ်ရှိကြပါစေ"
+  },
+  {
+    title: "မင်္ဂလာညချမ်းပါ",
+    main: "ကြယ်ရောင် လရောင်အောက်မှာ\nစိတ်ပူပန်မှုအားလုံး လွင့်ပျောက်၍\nငြိမ်းချမ်းစွာ အိပ်စက်ပါစေ",
+    bottom: "ကံကောင်းခြင်းများဖြင့် နေ့သစ်ကို\nကြိုဆိုနိုင်ကြပါစေ"
+  },
+  {
+    title: "အေးငြိမ်းသော ညချမ်းပါ",
+    main: "မိသားစုအားလုံး ကျန်းမာပျော်ရွှင်ပြီး\nနှစ်နှစ်ခြိုက်ခြိုက်\nအိပ်မောကျနိုင်ကြပါစေ",
+    bottom: "အိပ်မက်လှလှ မက်ကြပါစေ"
+  },
+  {
+    title: "မင်္ဂလာညချမ်းလေးပါ",
+    main: "စိတ်၏ပင်ပန်းခြင်း ကိုယ်၏ပင်ပန်းခြင်း\nအားလုံးကင်းစင်၍\nအေးချမ်းစွာ အနားယူပါစေ",
+    bottom: "မနက်ဖြန်အတွက် လာဘ်လာဘများ\nတိုးပွားပါစေ"
+  },
+  {
+    title: "အိပ်မက်လှလှ မက်ပါစေ",
+    main: "ယနေ့ညချမ်းမှသည် နေ့ရက်တိုင်း\nစိတ်ချမ်းသာ ကိုယ်ချမ်းသာ\nပြည့်စုံကြပါစေ",
+    bottom: "ကောင်းသောညလေး ဖြစ်ပါစေ"
+  }
+];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mod10 = (n) => ((n % 10) + 10) % 10;
@@ -27,11 +144,15 @@ function getMMTParts(dateObj = new Date()) {
   const d = pad2(mmt.getUTCDate());
   const hh = pad2(mmt.getUTCHours());
   const mm = pad2(mmt.getUTCMinutes());
+  const startOfYear = Date.UTC(y, 0, 1);
+  const dayOfYear = Math.floor((mmt.getTime() - startOfYear) / 86400000);
   return {
     dateStr: `${y}-${m}-${d}`,
     displayDate: `${d}-${m}-${y}`,
     timeStr: `${hh}:${mm}`,
     dayOfWeek: mmt.getUTCDay(),
+    dayName: MYANMAR_DAYS[mmt.getUTCDay()],
+    dayOfYear,
     mmtDate: mmt
   };
 }
@@ -50,6 +171,8 @@ function getNextWeekRange() {
 function resolveMode() {
   if (MANUAL_MODE) return MANUAL_MODE;
   const map = {
+    "30 0 * * *": "good_morning",
+    "30 14 * * *": "good_night",
     "30 13 * * 0": "weekly_predict",
     "1 3 * * 1-5": "mi_930",
     "15 4 * * 1-5": "morning_predict",
@@ -61,15 +184,38 @@ function resolveMode() {
   return map[CRON_EXPR] || "morning_predict";
 }
 
+function fileToDataUri(filePath) {
+  const ext = path.extname(filePath).slice(1).toLowerCase();
+  const mime = ext === "jpg" ? "jpeg" : ext;
+  const b64 = fs.readFileSync(filePath).toString("base64");
+  return `data:image/${mime};base64,${b64}`;
+}
+
 function loadLogoDataUri() {
   const candidates = ["logo.jpg", "logo.jpeg", "logo.png", "logo.webp"];
   for (const file of candidates) {
     const full = path.join(__dirname, file);
-    if (fs.existsSync(full)) {
-      const ext = path.extname(file).slice(1).toLowerCase();
-      const mime = ext === "jpg" ? "jpeg" : ext;
-      const b64 = fs.readFileSync(full).toString("base64");
-      return `data:image/${mime};base64,${b64}`;
+    if (fs.existsSync(full)) return fileToDataUri(full);
+  }
+  return "";
+}
+
+// greetings/morning သို့မဟုတ် greetings/night ထဲ ပုံတင်ထားရင် အလှည့်ကျ ယူသုံးမယ်
+function loadGreetingBgDataUri(type, dayIndex) {
+  const dirs = [
+    path.join(__dirname, "greetings", type),
+    path.join(__dirname, "greetings")
+  ];
+  const exts = [".jpg", ".jpeg", ".png", ".webp"];
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    const files = fs
+      .readdirSync(dir)
+      .filter((f) => exts.includes(path.extname(f).toLowerCase()))
+      .sort();
+    if (files.length > 0) {
+      const picked = files[dayIndex % files.length];
+      return fileToDataUri(path.join(dir, picked));
     }
   }
   return "";
@@ -229,7 +375,6 @@ function computeDailyPrediction(rows, live, session) {
   const targetHeadCol = session === "morning" ? 0 : 2;
   const targetTailCol = session === "morning" ? 1 : 3;
 
-  // (၁) အပတ်စဉ် ၅ ရက်ခြား မူဆိုက်
   if (session === "evening" && T >= 1) {
     const prevPmHead = getCell(grid, T - 1, 2);
     const curAmHead = getCell(grid, T, 0);
@@ -250,7 +395,6 @@ function computeDailyPrediction(rows, live, session) {
     }
   }
 
-  // (၂) ၃ ရက်ခြား မူဆိုက်
   if (session === "evening" && T >= 2) {
     const midC0 = getCell(grid, T - 1, 0);
     const midC1 = getCell(grid, T - 1, 1);
@@ -271,7 +415,6 @@ function computeDailyPrediction(rows, live, session) {
     }
   }
 
-  // (၃) Auto Multi-Pattern Scanner
   const steps = [1, 2, 3, 5];
   const scanTargetCol = (tCol, scoreArr) => {
     for (const step of steps) {
@@ -315,7 +458,6 @@ function computeDailyPrediction(rows, live, session) {
   scanTargetCol(targetHeadCol, headScore);
   scanTargetCol(targetTailCol, tailScore);
 
-  // (၄) ဘရိတ်မူ စစ်ဆေးခြင်း
   const recentBreaks = [];
   for (let i = Math.max(0, T - 7); i < T; i++) {
     const h = getCell(grid, i, targetHeadCol);
@@ -348,7 +490,6 @@ function computeDailyPrediction(rows, live, session) {
     }
   }
 
-  // (၅) ပတ်သီး (၂) လုံး & ဘရိတ်အရံ (၂) လုံး
   const digitTotal = Array.from({ length: 10 }, (_, d) => ({
     d,
     score: headScore[d] + tailScore[d]
@@ -368,7 +509,6 @@ function computeDailyPrediction(rows, live, session) {
       : sortedBreaks[1].b;
   const breaks = [primaryBk, secondaryBk];
 
-  // (၆) စိတ်ကြိုက် (၁) ကွက် + အရံ (၄) ကွက်
   const candidates = [];
   for (let h = 0; h <= 9; h++) {
     for (let t = 0; t <= 9; t++) {
@@ -504,7 +644,7 @@ function computeWeeklyPrediction(rows) {
 }
 
 // ======================================================
-// Poster HTML/CSS ဒီဇိုင်း (Dark Neon Purple + Gold)
+// 2D Poster HTML/CSS ဒီဇိုင်း (Dark Neon Purple + Gold)
 // ======================================================
 function buildBaseHtml(logoUri, bodyContent) {
   const logoHtml = logoUri
@@ -523,7 +663,7 @@ function buildBaseHtml(logoUri, bodyContent) {
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     width: 800px;
-    height: 940px;
+    height: 1000px;
     font-family: 'Padauk', 'Noto Sans Myanmar', 'DejaVu Sans', sans-serif;
     background: #06020f;
     display: flex;
@@ -534,8 +674,8 @@ function buildBaseHtml(logoUri, bodyContent) {
   }
   .canvas {
     position: relative;
-    width: 760px;
-    height: 900px;
+    width: 756px;
+    height: 956px;
     border-radius: 36px;
     background:
       radial-gradient(circle at 20% 15%, rgba(168, 85, 247, 0.36), transparent 46%),
@@ -544,16 +684,16 @@ function buildBaseHtml(logoUri, bodyContent) {
       linear-gradient(155deg, #0b051c 0%, #150930 48%, #090315 100%);
     border: 3px solid #a855f7;
     box-shadow:
-      0 0 32px rgba(168, 85, 247, 0.55),
+      0 0 30px rgba(168, 85, 247, 0.55),
       inset 0 0 28px rgba(168, 85, 247, 0.25);
-    padding: 34px 40px 28px;
+    padding: 36px 40px 30px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
   }
   .inner-border {
     position: absolute;
-    inset: 12px;
+    inset: 14px;
     border-radius: 26px;
     border: 1.5px solid rgba(251, 191, 36, 0.45);
     pointer-events: none;
@@ -565,61 +705,59 @@ function buildBaseHtml(logoUri, bodyContent) {
     font-size: 20px;
     pointer-events: none;
   }
-  .sp1 { top: 44px; left: 48px; }
-  .sp2 { top: 110px; right: 56px; color: #fbbf24; font-size: 24px; }
-  .sp3 { bottom: 130px; left: 54px; color: #c084fc; }
-  .sp4 { bottom: 105px; right: 52px; }
+  .sp1 { top: 48px; left: 48px; }
+  .sp2 { top: 116px; right: 56px; color: #fbbf24; font-size: 24px; }
+  .sp3 { bottom: 136px; left: 54px; color: #c084fc; }
+  .sp4 { bottom: 112px; right: 52px; }
 
   .header { text-align: center; z-index: 2; }
   .brand-row {
     display: inline-flex;
     align-items: center;
     gap: 14px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
   .logo-img {
-    width: 58px;
-    height: 58px;
+    width: 54px;
+    height: 54px;
     border-radius: 50%;
     border: 2.5px solid #c084fc;
     box-shadow: 0 0 16px rgba(192, 132, 252, 0.75);
     object-fit: cover;
   }
   .logo-fallback {
-    width: 58px; height: 58px; border-radius: 50%;
+    width: 54px; height: 54px; border-radius: 50%;
     background: linear-gradient(135deg, #9333ea, #4c1d95);
     border: 2.5px solid #c084fc;
     display: flex; align-items: center; justify-content: center;
-    font-weight: 800; font-size: 24px; color: #fff;
+    font-weight: 800; font-size: 22px; color: #fff;
   }
   .brand-name {
-    font-size: 32px;
+    font-size: 31px;
     font-weight: 800;
     letter-spacing: 0.6px;
     background: linear-gradient(90deg, #fde68a, #fbbf24, #f59e0b);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    text-shadow: 0 2px 14px rgba(251, 191, 36, 0.25);
   }
   .title {
-    font-size: 40px;
+    font-size: 38px;
     font-weight: 800;
     color: #ffffff;
-    line-height: 1.35;
+    line-height: 1.3;
     text-shadow: 0 0 18px rgba(192, 132, 252, 0.65);
-    margin-top: 4px;
+    margin-top: 2px;
   }
   .subtitle-pill {
     display: inline-block;
     margin-top: 10px;
-    padding: 7px 26px;
+    padding: 6px 26px;
     border-radius: 999px;
     background: rgba(168, 85, 247, 0.22);
     border: 1.5px solid rgba(192, 132, 252, 0.55);
-    font-size: 23px;
+    font-size: 22px;
     font-weight: 700;
     color: #f3e8ff;
-    letter-spacing: 0.4px;
   }
 
   .main-content {
@@ -629,8 +767,8 @@ function buildBaseHtml(logoUri, bodyContent) {
     justify-content: center;
     align-items: center;
     z-index: 2;
-    gap: 20px;
-    margin: 14px 0;
+    gap: 18px;
+    margin: 12px 0;
   }
 
   .hero-box {
@@ -642,11 +780,11 @@ function buildBaseHtml(logoUri, bodyContent) {
     box-shadow:
       0 0 26px rgba(251, 191, 36, 0.28),
       inset 0 0 24px rgba(168, 85, 247, 0.22);
-    padding: 22px 24px 18px;
+    padding: 20px 24px 16px;
     text-align: center;
   }
   .hero-label {
-    font-size: 26px;
+    font-size: 25px;
     font-weight: 700;
     color: #fbbf24;
     margin-bottom: 6px;
@@ -658,7 +796,7 @@ function buildBaseHtml(logoUri, bodyContent) {
     gap: 16px;
   }
   .hero-number {
-    font-size: 138px;
+    font-size: 130px;
     font-weight: 900;
     line-height: 1.02;
     letter-spacing: 6px;
@@ -668,36 +806,35 @@ function buildBaseHtml(logoUri, bodyContent) {
       0 6px 18px rgba(0, 0, 0, 0.65);
   }
   .r-badge {
-    width: 66px;
-    height: 66px;
+    width: 62px;
+    height: 62px;
     border-radius: 50%;
     background: linear-gradient(135deg, #fde047, #f59e0b);
     color: #140826;
-    font-size: 38px;
+    font-size: 36px;
     font-weight: 900;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 0 20px rgba(251, 191, 36, 0.75);
-    margin-top: -18px;
+    margin-top: -16px;
   }
 
   .section-label {
-    font-size: 24px;
+    font-size: 23px;
     font-weight: 700;
     color: #e9d5ff;
     text-align: center;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
-  .backup-row { display: flex; gap: 18px; justify-content: center; }
+  .backup-row { display: flex; gap: 16px; justify-content: center; }
   .backup-pill {
-    min-width: 112px;
-    padding: 12px 16px;
+    min-width: 110px;
+    padding: 10px 16px;
     border-radius: 18px;
     background: rgba(139, 92, 246, 0.2);
     border: 2px solid rgba(192, 132, 252, 0.65);
-    box-shadow: 0 0 14px rgba(168, 85, 247, 0.25);
-    font-size: 40px;
+    font-size: 38px;
     font-weight: 800;
     text-align: center;
     color: #ffffff;
@@ -709,23 +846,23 @@ function buildBaseHtml(logoUri, bodyContent) {
     max-width: 590px;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 18px;
+    gap: 16px;
   }
   .meta-card {
     border-radius: 20px;
     background: rgba(24, 11, 52, 0.85);
     border: 1.8px solid rgba(251, 191, 36, 0.55);
-    padding: 14px 18px;
+    padding: 12px 18px;
     text-align: center;
   }
   .meta-title {
-    font-size: 22px;
+    font-size: 21px;
     font-weight: 700;
     color: #fde68a;
     margin-bottom: 4px;
   }
   .meta-val {
-    font-size: 38px;
+    font-size: 36px;
     font-weight: 900;
     color: #ffffff;
     letter-spacing: 3px;
@@ -771,7 +908,6 @@ function buildBaseHtml(logoUri, bodyContent) {
     border-radius: 24px;
     background: linear-gradient(180deg, rgba(30, 14, 62, 0.92), rgba(15, 7, 34, 0.96));
     border: 2px solid rgba(192, 132, 252, 0.7);
-    box-shadow: 0 0 18px rgba(168, 85, 247, 0.25);
     padding: 24px 18px;
     text-align: center;
   }
@@ -798,24 +934,24 @@ function buildBaseHtml(logoUri, bodyContent) {
     align-items: center;
     justify-content: center;
     gap: 14px;
-    padding-top: 12px;
+    padding-top: 14px;
     border-top: 1px solid rgba(192, 132, 252, 0.3);
     z-index: 2;
   }
   .footer-logo {
-    width: 44px;
-    height: 44px;
+    width: 42px;
+    height: 42px;
     border-radius: 50%;
     border: 2px solid #a855f7;
     object-fit: cover;
   }
   .footer-logo-fallback {
-    width: 44px; height: 44px; border-radius: 50%;
+    width: 42px; height: 42px; border-radius: 50%;
     background: #7e22ce; color: #fff; font-weight: 800;
     display: flex; align-items: center; justify-content: center;
   }
   .footer-link {
-    font-size: 25px;
+    font-size: 24px;
     font-weight: 700;
     color: #38bdf8;
     letter-spacing: 0.4px;
@@ -833,6 +969,305 @@ function buildBaseHtml(logoUri, bodyContent) {
     <div class="footer">
       ${footerLogoHtml}
       <div class="footer-link">${CHANNEL_LINK}</div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+// ======================================================
+// မနက်ပိုင်း / ညပိုင်း နှုတ်ခွန်းဆက် Poster ဒီဇိုင်း
+// ======================================================
+function buildGreetingHtml(type, logoUri, bgUri, dayName, displayDate, quote) {
+  const isMorning = type === "morning";
+  const mainLines = quote.main.split("\n").join("<br/>");
+  const bottomLines = quote.bottom.split("\n").join("<br/>");
+
+  const builtInMorningSvg = `
+    <svg class="scenic-svg" viewBox="0 0 800 1000" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="skyM" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#134e4a"/>
+          <stop offset="35%" stop-color="#1f6f5b"/>
+          <stop offset="68%" stop-color="#b45309"/>
+          <stop offset="100%" stop-color="#14532d"/>
+        </linearGradient>
+        <radialGradient id="sunGlow" cx="50%" cy="46%" r="42%">
+          <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
+          <stop offset="32%" stop-color="#fbbf24" stop-opacity="0.6"/>
+          <stop offset="70%" stop-color="#f59e0b" stop-opacity="0.18"/>
+          <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="waterM" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0f766e" stop-opacity="0.85"/>
+          <stop offset="100%" stop-color="#064e3b" stop-opacity="0.98"/>
+        </linearGradient>
+        <linearGradient id="goldStupa" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fef08a"/>
+          <stop offset="50%" stop-color="#f59e0b"/>
+          <stop offset="100%" stop-color="#92400e"/>
+        </linearGradient>
+      </defs>
+      <rect width="800" height="1000" fill="url(#skyM)"/>
+      <circle cx="400" cy="460" r="340" fill="url(#sunGlow)"/>
+      <circle cx="400" cy="460" r="105" fill="#fef9c3" opacity="0.85"/>
+      <!-- တောင်တန်းများ -->
+      <path d="M0 640 Q200 540 420 620 T800 590 L800 760 L0 760 Z" fill="#065f46" opacity="0.65"/>
+      <path d="M0 690 Q240 610 480 680 T800 650 L800 790 L0 790 Z" fill="#064e3b" opacity="0.85"/>
+      <!-- ရွှေစေတီပုံရိပ် -->
+      <g transform="translate(400, 665)" opacity="0.92">
+        <rect x="-110" y="0" width="220" height="22" rx="4" fill="url(#goldStupa)"/>
+        <rect x="-82" y="-20" width="164" height="22" rx="4" fill="url(#goldStupa)"/>
+        <path d="M-56 -20 Q-44 -90 0 -175 Q44 -90 56 -20 Z" fill="url(#goldStupa)"/>
+        <polygon points="0,-245 -8,-172 8,-172" fill="#fef08a"/>
+        <circle cx="0" cy="-248" r="6" fill="#ffffff"/>
+      </g>
+      <!-- ရေပြင်နှင့် နေရောင်ပြန်ဟပ်မှု -->
+      <rect x="0" y="700" width="800" height="300" fill="url(#waterM)"/>
+      <ellipse cx="400" cy="760" rx="180" ry="26" fill="#fde047" opacity="0.28"/>
+      <ellipse cx="400" cy="830" rx="120" ry="16" fill="#fde047" opacity="0.2"/>
+      <!-- ကြာပန်းနှင့် ကြာရွက်များ -->
+      <g transform="translate(150, 860)">
+        <ellipse cx="0" cy="18" rx="72" ry="22" fill="#15803d"/>
+        <path d="M0 -36 Q18 -6 0 18 Q-18 -6 0 -36 Z" fill="#fbcfe8"/>
+        <path d="M-24 -22 Q-4 -2 0 18 Q-28 12 -24 -22 Z" fill="#f472b6"/>
+        <path d="M24 -22 Q4 -2 0 18 Q28 12 24 -22 Z" fill="#f472b6"/>
+        <path d="M-42 -4 Q-16 4 0 18 Q-36 22 -42 -4 Z" fill="#ec4899"/>
+        <path d="M42 -4 Q16 4 0 18 Q36 22 42 -4 Z" fill="#ec4899"/>
+      </g>
+      <g transform="translate(650, 875) scale(0.9)">
+        <ellipse cx="0" cy="18" rx="72" ry="22" fill="#15803d"/>
+        <path d="M0 -36 Q18 -6 0 18 Q-18 -6 0 -36 Z" fill="#fbcfe8"/>
+        <path d="M-24 -22 Q-4 -2 0 18 Q-28 12 -24 -22 Z" fill="#f472b6"/>
+        <path d="M24 -22 Q4 -2 0 18 Q28 12 24 -22 Z" fill="#f472b6"/>
+        <path d="M-42 -4 Q-16 4 0 18 Q-36 22 -42 -4 Z" fill="#ec4899"/>
+        <path d="M42 -4 Q16 4 0 18 Q36 22 42 -4 Z" fill="#ec4899"/>
+      </g>
+      <!-- အပေါ်ပိုင်း သစ်ရွက်အရိပ် -->
+      <path d="M0 0 Q140 80 260 20 Q180 120 0 160 Z" fill="#052e16" opacity="0.55"/>
+      <path d="M800 0 Q660 80 540 20 Q620 120 800 160 Z" fill="#052e16" opacity="0.55"/>
+    </svg>
+  `;
+
+  const builtInNightSvg = `
+    <svg class="scenic-svg" viewBox="0 0 800 1000" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="skyN" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#090720"/>
+          <stop offset="48%" stop-color="#1e1b4b"/>
+          <stop offset="76%" stop-color="#312e81"/>
+          <stop offset="100%" stop-color="#0f172a"/>
+        </linearGradient>
+        <radialGradient id="moonGlow" cx="50%" cy="38%" r="36%">
+          <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.9"/>
+          <stop offset="35%" stop-color="#fde68a" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="800" height="1000" fill="url(#skyN)"/>
+      <circle cx="400" cy="380" r="280" fill="url(#moonGlow)"/>
+      <circle cx="400" cy="380" r="76" fill="#fef9c3" opacity="0.92"/>
+      <!-- ကြယ်များ -->
+      <circle cx="120" cy="140" r="3" fill="#fef08a"/>
+      <circle cx="230" cy="210" r="2" fill="#ffffff"/>
+      <circle cx="670" cy="160" r="3.5" fill="#fef08a"/>
+      <circle cx="590" cy="250" r="2" fill="#ffffff"/>
+      <circle cx="160" cy="330" r="2.5" fill="#e0e7ff"/>
+      <circle cx="690" cy="360" r="2.5" fill="#fef08a"/>
+      <!-- တောင်နှင့် ရေပြင် -->
+      <path d="M0 670 Q220 580 440 650 T800 620 L800 760 L0 760 Z" fill="#0f172a" opacity="0.9"/>
+      <rect x="0" y="720" width="800" height="280" fill="#020617" opacity="0.92"/>
+      <ellipse cx="400" cy="790" rx="160" ry="20" fill="#fde68a" opacity="0.22"/>
+      <ellipse cx="400" cy="855" rx="100" ry="14" fill="#fde68a" opacity="0.16"/>
+    </svg>
+  `;
+
+  const bgLayer = bgUri
+    ? `<img src="${bgUri}" class="bg-photo" /><div class="bg-overlay"></div>`
+    : `${isMorning ? builtInMorningSvg : builtInNightSvg}<div class="bg-overlay soft"></div>`;
+
+  const footerLogoHtml = logoUri
+    ? `<img src="${logoUri}" class="footer-logo" />`
+    : `<div class="footer-logo-fallback">UP</div>`;
+
+  return `<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 800px;
+    height: 1000px;
+    font-family: 'Padauk', 'Noto Sans Myanmar', 'DejaVu Sans', sans-serif;
+    background: #090612;
+    overflow: hidden;
+    position: relative;
+  }
+  .card {
+    position: relative;
+    width: 800px;
+    height: 1000px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 46px 46px 32px;
+  }
+  .bg-photo, .scenic-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+  }
+  .bg-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.48) 0%,
+      rgba(0, 0, 0, 0.18) 42%,
+      rgba(0, 0, 0, 0.28) 68%,
+      rgba(0, 0, 0, 0.66) 100%
+    );
+    z-index: 1;
+  }
+  .bg-overlay.soft {
+    background: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.36) 0%,
+      rgba(0, 0, 0, 0.1) 45%,
+      rgba(0, 0, 0, 0.5) 100%
+    );
+  }
+  .frame {
+    position: absolute;
+    inset: 16px;
+    border-radius: 26px;
+    border: 2.5px solid rgba(253, 224, 71, 0.65);
+    box-shadow: inset 0 0 24px rgba(253, 224, 71, 0.2);
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .top-section {
+    position: relative;
+    z-index: 3;
+    text-align: center;
+  }
+  .day-badge {
+    display: inline-block;
+    padding: 6px 24px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1.5px solid rgba(253, 224, 71, 0.75);
+    color: #fef08a;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+  .greeting-title {
+    font-size: 56px;
+    font-weight: 900;
+    line-height: 1.35;
+    color: #fef9c3;
+    text-shadow:
+      0 3px 0 #78350f,
+      -2px -2px 0 #713f12,
+      2px -2px 0 #713f12,
+      -2px 2px 0 #451a03,
+      2px 2px 0 #451a03,
+      0 8px 22px rgba(0, 0, 0, 0.85);
+  }
+
+  .middle-section {
+    position: relative;
+    z-index: 3;
+    text-align: center;
+    padding: 26px 28px;
+    border-radius: 28px;
+    background: rgba(10, 12, 20, 0.34);
+    border: 1.5px solid rgba(254, 240, 138, 0.35);
+    backdrop-filter: blur(2px);
+  }
+  .main-blessing {
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.58;
+    color: #ffffff;
+    text-shadow:
+      -2px -2px 0 #451a03,
+      2px -2px 0 #451a03,
+      -2px 2px 0 #451a03,
+      2px 2px 0 #451a03,
+      0 6px 18px rgba(0, 0, 0, 0.9);
+  }
+
+  .bottom-section {
+    position: relative;
+    z-index: 3;
+    text-align: center;
+  }
+  .sub-blessing {
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1.52;
+    color: #fef08a;
+    text-shadow:
+      -2px -2px 0 #451a03,
+      2px -2px 0 #451a03,
+      -2px 2px 0 #451a03,
+      2px 2px 0 #451a03,
+      0 5px 16px rgba(0, 0, 0, 0.95);
+    margin-bottom: 22px;
+  }
+  .brand-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 22px;
+    border-radius: 999px;
+    background: rgba(15, 7, 34, 0.72);
+    border: 1.5px solid rgba(192, 132, 252, 0.65);
+  }
+  .footer-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 2px solid #c084fc;
+    object-fit: cover;
+  }
+  .footer-logo-fallback {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: #7e22ce; color: #fff; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-text {
+    font-size: 22px;
+    font-weight: 700;
+    color: #f3e8ff;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    ${bgLayer}
+    <div class="frame"></div>
+    <div class="top-section">
+      <div class="day-badge">${dayName}  •  ${displayDate}</div>
+      <div class="greeting-title">${quote.title}</div>
+    </div>
+    <div class="middle-section">
+      <div class="main-blessing">${mainLines}</div>
+    </div>
+    <div class="bottom-section">
+      <div class="sub-blessing">${bottomLines}</div>
+      <div class="brand-pill">
+        ${footerLogoHtml}
+        <div class="brand-text">${CHANNEL_NAME}</div>
+      </div>
     </div>
   </div>
 </body>
@@ -971,14 +1406,14 @@ function buildWeeklyHtml(logoUri, weekRange, wk) {
   return buildBaseHtml(logoUri, body);
 }
 
-async function renderPosterPng(html) {
+async function renderPosterPng(html, width = 800, height = 1000) {
   const browser = await puppeteer.launch({
     headless: true,
     args: ["--no-sandbox", "--disable-setuid-sandbox"]
   });
   try {
     const page = await browser.newPage();
-    await page.setViewport({ width: 800, height: 940, deviceScaleFactor: 2 });
+    await page.setViewport({ width, height, deviceScaleFactor: 2 });
     await page.setContent(html, { waitUntil: "load" });
     const buffer = await page.screenshot({ type: "png" });
     return buffer;
@@ -1044,11 +1479,42 @@ async function pollOfficialResult(timePrefix, isManual) {
 async function main() {
   const mode = resolveMode();
   const isManual = Boolean(MANUAL_MODE);
-  const { dateStr } = getMMTParts();
+  const { dateStr, displayDate, dayName, dayOfYear } = getMMTParts();
   const logoUri = loadLogoDataUri();
 
   console.log(`Running Mode: ${mode} (Manual: ${isManual}, Date: ${dateStr})`);
 
+  // ၀။ မနက်ပိုင်း / ညပိုင်း နှုတ်ခွန်းဆက် Poster
+  if (mode === "good_morning" || mode === "good_night") {
+    const isMorning = mode === "good_morning";
+    const type = isMorning ? "morning" : "night";
+    const list = isMorning ? MORNING_QUOTES : NIGHT_QUOTES;
+    const quote = list[dayOfYear % list.length];
+    const bgUri = loadGreetingBgDataUri(type, dayOfYear);
+
+    const html = buildGreetingHtml(
+      type,
+      logoUri,
+      bgUri,
+      dayName,
+      displayDate,
+      quote
+    );
+    const png = await renderPosterPng(html, 800, 1000);
+    const icon = isMorning ? "🌅" : "🌙";
+    const caption =
+      `${icon} <b>${quote.title}</b>\n` +
+      `📅 <b>${dayName} • ${displayDate}</b>\n\n` +
+      `🙏 ${quote.main.replace(/\n/g, " ")}\n` +
+      `✨ ${quote.bottom.replace(/\n/g, " ")}\n\n` +
+      `📣 <b>${CHANNEL_NAME}</b>\n` +
+      `🔗 ${CHANNEL_URL}`;
+
+    await sendTelegramPhoto(png, caption);
+    return;
+  }
+
+  // ၁။ မနက် / ညနေ တွက်ဂဏန်း
   if (mode === "morning_predict" || mode === "evening_predict") {
     const [live, rows] = await Promise.all([fetchLiveData(), fetchHistoryRows()]);
     const isHoliday = live.holiday && String(live.holiday.status) === "1";
@@ -1063,7 +1529,7 @@ async function main() {
     const pred = computeDailyPrediction(rows, live, session);
 
     const html = buildDailyPredictHtml(logoUri, sessionLabel, dateStr, pred);
-    const png = await renderPosterPng(html);
+    const png = await renderPosterPng(html, 800, 1000);
     const caption =
       `🎯 <b>2D Formula မူဆိုက်</b>\n` +
       `📅 <b>${dateStr} • ${sessionLabel}</b>\n\n` +
@@ -1078,6 +1544,7 @@ async function main() {
     return;
   }
 
+  // ၂။ 12:01 / 4:30 ထွက်ဂဏန်း
   if (mode === "result_1201" || mode === "result_430") {
     const isMorning = mode === "result_1201";
     const timePrefix = isMorning ? "12:01" : "16:30";
@@ -1098,7 +1565,7 @@ async function main() {
       res.set,
       res.value
     );
-    const png = await renderPosterPng(html);
+    const png = await renderPosterPng(html, 800, 1000);
     const caption =
       `🎉 <b>${titleText}: ${res.twod}</b>\n` +
       `📅 <b>${res.date} • ${sessionLabel}</b>\n` +
@@ -1110,6 +1577,7 @@ async function main() {
     return;
   }
 
+  // ၃။ 9:30 / 2:00 မော်ဒန် · အင်တာနက်
   if (mode === "mi_930" || mode === "mi_200") {
     const isMorning = mode === "mi_930";
     const sessionKey = isMorning ? "930" : "200";
@@ -1133,7 +1601,7 @@ async function main() {
       mi.modern,
       mi.internet
     );
-    const png = await renderPosterPng(html);
+    const png = await renderPosterPng(html, 800, 1000);
     const caption =
       `⚡ <b>မော်ဒန် · အင်တာနက်</b>\n` +
       `📅 <b>${mi.date} • ${sessionLabel}</b>\n\n` +
@@ -1146,12 +1614,13 @@ async function main() {
     return;
   }
 
+  // ၄။ တစ်ပတ်စာ AI Brain ခန့်မှန်းချက်
   if (mode === "weekly_predict") {
     const rows = await fetchHistoryRows();
     const wk = computeWeeklyPrediction(rows);
     const weekRange = getNextWeekRange();
     const html = buildWeeklyHtml(logoUri, weekRange, wk);
-    const png = await renderPosterPng(html);
+    const png = await renderPosterPng(html, 800, 1000);
     const caption =
       `🧠 <b>AI Brain • တစ်ပတ်စာ ခန့်မှန်းချက်</b>\n` +
       `📅 <b>${weekRange}</b>\n\n` +
