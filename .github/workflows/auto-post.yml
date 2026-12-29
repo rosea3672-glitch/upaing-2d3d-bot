@@ -1,0 +1,62 @@
+name: UPaing 2D Auto Post Bot
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "စမ်းတင်မည့် Post အမျိုးအစား ရွေးပါ"
+        required: true
+        default: "morning_predict"
+        type: choice
+        options:
+          - morning_predict
+          - evening_predict
+          - result_1201
+          - result_430
+          - mi_930
+          - mi_200
+          - weekly_predict
+
+  schedule:
+    # တနင်္ဂနွေ ည 8:00 PM MMT (UTC 13:30) -> တစ်ပတ်စာ ခန့်မှန်းချက်
+    - cron: "30 13 * * 0"
+    # တနင်္လာ-သောကြာ 9:31 AM MMT (UTC 03:01) -> 9:30 Modern/Internet
+    - cron: "1 3 * * 1-5"
+    # တနင်္လာ-သောကြာ 10:45 AM MMT (UTC 04:15) -> 12:01 တွက်ဂဏန်း
+    - cron: "15 4 * * 1-5"
+    # တနင်္လာ-သောကြာ 12:01 PM MMT (UTC 05:31) -> 12:01 ထွက်ဂဏန်း
+    - cron: "31 5 * * 1-5"
+    # တနင်္လာ-သောကြာ 2:01 PM MMT (UTC 07:31) -> 2:00 Modern/Internet
+    - cron: "31 7 * * 1-5"
+    # တနင်္လာ-သောကြာ 3:00 PM MMT (UTC 08:30) -> 4:30 တွက်ဂဏန်း
+    - cron: "30 8 * * 1-5"
+    # တနင်္လာ-သောကြာ 4:31 PM MMT (UTC 10:01) -> 4:30 ထွက်ဂဏန်း
+    - cron: "1 10 * * 1-5"
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Myanmar Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-sil-padauk fonts-noto-core
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Run 2D AI Bot
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
+          CRON_EXPR: ${{ github.event.schedule }}
+          MANUAL_MODE: ${{ github.event.inputs.mode }}
+        run: node bot.js
