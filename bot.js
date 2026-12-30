@@ -14,6 +14,22 @@ const MANUAL_MODE = (process.env.MANUAL_MODE || "").trim();
 
 const POWER = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4];
 const NATKHAT = { 0: 7, 7: 0, 1: 8, 8: 1, 2: 4, 4: 2, 3: 5, 5: 3, 6: 9, 9: 6 };
+
+// === ဂဏန်းတစ်လုံးချင်းစီ၏ Pw / နက္ခတ် Value ဇယား ===
+// (လိုအပ်ပါက 2,3,4,5,6,7 Value များကို ဒီနေရာတွင် တိုက်ရိုက်ပြင်နိုင်သည်)
+const DIGIT_VALUE_MAP = {
+  0: [5, 7, 9],
+  1: [6, 8, 9, 3],
+  2: [7, 4, 0, 9],
+  3: [8, 5, 1, 0],
+  4: [9, 2, 6, 7],
+  5: [0, 3, 7, 8],
+  6: [1, 9, 8, 4],
+  7: [2, 0, 4, 5],
+  8: [3, 1, 5, 4],
+  9: [4, 6, 0, 1]
+};
+
 const MYANMAR_DAYS = [
   "တနင်္ဂနွေနေ့",
   "တနင်္လာနေ့",
@@ -157,6 +173,13 @@ function getMMTParts(dateObj = new Date()) {
   };
 }
 
+function getWeekMondayStr(mmtDate) {
+  const dow = mmtDate.getUTCDay();
+  const diff = dow === 0 ? -6 : 1 - dow;
+  const mon = new Date(mmtDate.getTime() + diff * 86400000);
+  return `${mon.getUTCFullYear()}-${pad2(mon.getUTCMonth() + 1)}-${pad2(mon.getUTCDate())}`;
+}
+
 function getNextWeekRange() {
   const { mmtDate } = getMMTParts();
   const dow = mmtDate.getUTCDay();
@@ -200,7 +223,6 @@ function loadLogoDataUri() {
   return "";
 }
 
-// greetings/morning သို့မဟုတ် greetings/night ထဲ ပုံတင်ထားရင် အလှည့်ကျ ယူသုံးမယ်
 function loadGreetingBgDataUri(type, dayIndex) {
   const dirs = [
     path.join(__dirname, "greetings", type),
@@ -319,7 +341,169 @@ async function fetchModernInternet(session) {
 }
 
 // ======================================================
-// 2D ဖော်မြူလာ & မူဆိုက် တွက်ချက်ရေး Engine (Daily)
+// တစ်ပတ်စာ ကျန်ဂဏန်း + Value (Pw/နက္ခတ်) ဘုံခွဲ Engine
+// ======================================================
+function computeWeeklyValueAnalysis(rows, todayStr, mmtDate, todayAM, session, headScore, tailScore) {
+  const mondayStr = getWeekMondayStr(mmtDate);
+  const weekRows = rows.filter((r) => r.date >= mondayStr && r.date <= todayStr);
+
+  const appearedOrder = [];
+  const appearedSet = new Set();
+  const appearedFreq = Array(10).fill(0);
+  const latestDigits = new Set();
+
+  const record2D = (val, isLatest = false) => {
+    if (!isValid2D(val)) return;
+    const d1 = Number(val[0]);
+    const d2 = Number(val[1]);
+    [d1, d2].forEach((d) => {
+      appearedFreq[d] += 1;
+      if (!appearedSet.has(d)) {
+        appearedSet.add(d);
+        appearedOrder.push(d);
+      }
+      if (isLatest) latestDigits.add(d);
+    });
+  };
+
+  let lastResult2D = null;
+  for (const r of weekRows) {
+    if (r.date < todayStr) {
+      if (r.am) {
+        record2D(r.am);
+        lastResult2D = r.am;
+      }
+      if (r.pm) {
+        record2D(r.pm);
+        lastResult2D = r.pm;
+      }
+    } else if (r.date === todayStr && session === "evening") {
+      const amVal = todayAM || r.am;
+      if (amVal) {
+        record2D(amVal, true);
+        lastResult2D = amVal;
+      }
+    }
+  }
+
+  // တနင်္လာမနက် (ယခုပတ် ဂဏန်းမထွက်သေးချိန်) ဆိုရင် နောက်ဆုံး ၃ ရက်စာ ယူတွက်မည်
+  let isFallbackWeek = false;
+  if (appearedOrder.length === 0) {
+    isFallbackWeek = true;
+    const prevRows = rows.filter((r) => r.date < todayStr).slice(-3);
+    prevRows.forEach((r, idx) => {
+      const isLast = idx === prevRows.length - 1;
+      if (r.am) record2D(r.am, isLast && !r.pm);
+      if (r.pm) record2D(r.pm, isLast);
+    });
+  } else if (latestDigits.size === 0 && lastResult2D) {
+    latestDigits.add(Number(lastResult2D[0]));
+    latestDigits.add(Number(lastResult2D[1]));
+  }
+
+  const remainingDigits = [];
+  for (let d = 0; d <= 9; d++) {
+    if (!appearedSet.has(d)) remainingDigits.push(d);
+  }
+
+  // ကျန်ဂဏန်းတစ်လုံးချင်းစီ၏ Value ထဲမှ ထွက်ပြီးသားဂဏန်းများသာ စစ်ထုတ်ခြင်း
+  const valuePoolFreq = Array(10).fill(0);
+  const valuePoolOrder = [];
+  const valuePoolSet = new Set();
+  const valueBreakdown = [];
+
+  for (const rem of remainingDigits) {
+    const rawVals = DIGIT_VALUE_MAP[rem] || [POWER[rem], NATKHAT[rem]];
+    const filteredVals = rawVals.filter((v) => appearedSet.has(v));
+    valueBreakdown.push({ digit: rem, values: filteredVals });
+
+    filteredVals.forEach((v) => {
+      valuePoolFreq[v] += 1;
+      if (!valuePoolSet.has(v)) {
+        valuePoolSet.add(v);
+        valuePoolOrder.push(v);
+      }
+    });
+  }
+
+  // ကျန်ဂဏန်း အမာ (Strong) နှင့် အားနည်း (Weak) သုံးသပ်တွက်ချက်ခြင်း
+  const recentRows = rows.slice(-15);
+  const remainingRanked = remainingDigits.map((rem) => {
+    const rawVals = DIGIT_VALUE_MAP[rem] || [POWER[rem], NATKHAT[rem]];
+    const filteredVals = rawVals.filter((v) => appearedSet.has(v));
+
+    // ၁။ မူဆိုက်အမှတ် (Head + Tail)
+    let strength = (headScore[rem] + tailScore[rem]) * 0.7;
+    // ၂။ ယခုပတ်အတွင်း ၎င်း၏ Value ဂဏန်းများ ဆင်းထားမှုအား (Value ဆင်းပြီး မူရင်းဆင်းရန် ဖိအား)
+    strength += filteredVals.length * 4.0;
+    filteredVals.forEach((v) => {
+      strength += appearedFreq[v] * 1.8;
+      if (latestDigits.has(v)) strength += 3.5; // လတ်တလောထွက်ဂဏန်း (ဥပမာ 76) ထဲ Value ပါနေရင် ပိုမာ
+    });
+    // ၃။ ပြီးခဲ့တဲ့ ၁၅ ရက်အတွင်း ဘယ်လောက်ကြာအောင် ပျောက်နေလဲ
+    let absentDays = 0;
+    for (let i = recentRows.length - 1; i >= 0; i--) {
+      const r = recentRows[i];
+      const str = `${r.am || ""}${r.pm || ""}`;
+      if (str.includes(String(rem))) break;
+      absentDays++;
+    }
+    strength += Math.min(absentDays, 8) * 1.2;
+
+    return { digit: rem, strength, hitValues: filteredVals };
+  });
+
+  remainingRanked.sort((a, b) => b.strength - a.strength);
+
+  let strongRemaining = [];
+  let weakRemaining = [];
+  if (remainingRanked.length === 1) {
+    strongRemaining = [remainingRanked[0].digit];
+  } else if (remainingRanked.length > 1) {
+    const split = Math.ceil(remainingRanked.length / 2);
+    strongRemaining = remainingRanked.slice(0, split).map((x) => x.digit);
+    weakRemaining = remainingRanked.slice(split).map((x) => x.digit);
+  }
+
+  // Value ဘုံခွဲဂဏန်းများမှ 2D အကွက်များ (ခွေတွဲ) ထုတ်ယူခြင်း
+  const valuePairs = [];
+  for (let i = 0; i < valuePoolOrder.length; i++) {
+    for (let j = i + 1; j < valuePoolOrder.length; j++) {
+      const a = valuePoolOrder[i];
+      const b = valuePoolOrder[j];
+      const pairScore =
+        valuePoolFreq[a] * 3 +
+        valuePoolFreq[b] * 3 +
+        headScore[a] +
+        tailScore[b] +
+        headScore[b] +
+        tailScore[a];
+      valuePairs.push({
+        num: headScore[a] + tailScore[b] >= headScore[b] + tailScore[a] ? `${a}${b}` : `${b}${a}`,
+        a,
+        b,
+        score: pairScore
+      });
+    }
+  }
+  valuePairs.sort((a, b) => b.score - a.score);
+
+  return {
+    isFallbackWeek,
+    appearedDigits: appearedOrder,
+    remainingDigits,
+    valueBreakdown,
+    valuePool: valuePoolOrder,
+    valuePoolSet,
+    valuePoolFreq,
+    strongRemaining,
+    weakRemaining,
+    topValuePairs: valuePairs.slice(0, 6).map((p) => p.num)
+  };
+}
+
+// ======================================================
+// 2D ဖော်မြူလာ & မူဆိုက် တွက်ချက်ရေး Engine (Daily + Value)
 // ======================================================
 function getCell(rows, idx, col) {
   if (idx < 0 || idx >= rows.length) return null;
@@ -335,7 +519,7 @@ function addScore(arr, digit, weight) {
 }
 
 function computeDailyPrediction(rows, live, session) {
-  const today = getMMTParts().dateStr;
+  const { dateStr: today, mmtDate } = getMMTParts();
   const completed = rows.filter((r) => r.am && r.pm && r.date !== today);
   const todayRow = rows.find((r) => r.date === today) || {};
 
@@ -458,6 +642,29 @@ function computeDailyPrediction(rows, live, session) {
   scanTargetCol(targetHeadCol, headScore);
   scanTargetCol(targetTailCol, tailScore);
 
+  // === တစ်ပတ်စာ ကျန်ဂဏန်း Value (Pw/နက္ခတ်) ဘုံခွဲစနစ် ပေါင်းထည့်တွက်ချက်ခြင်း ===
+  const valueInfo = computeWeeklyValueAnalysis(
+    rows,
+    today,
+    mmtDate,
+    todayAM,
+    session,
+    headScore,
+    tailScore
+  );
+
+  // Value ဘုံဂဏန်းများနှင့် အမာကျန်ဂဏန်းများကို အမှတ်မြှင့်ပေးခြင်း
+  valueInfo.valuePool.forEach((d) => {
+    const boost = 3.2 + valueInfo.valuePoolFreq[d] * 1.6;
+    addScore(headScore, d, boost);
+    addScore(tailScore, d, boost);
+  });
+  valueInfo.strongRemaining.forEach((d, idx) => {
+    const boost = idx === 0 ? 4.8 : 3.4;
+    addScore(headScore, d, boost);
+    addScore(tailScore, d, boost);
+  });
+
   const recentBreaks = [];
   for (let i = Math.max(0, T - 7); i < T; i++) {
     const h = getCell(grid, i, targetHeadCol);
@@ -509,6 +716,7 @@ function computeDailyPrediction(rows, live, session) {
       : sortedBreaks[1].b;
   const breaks = [primaryBk, secondaryBk];
 
+  const strongRemSet = new Set(valueInfo.strongRemaining);
   const candidates = [];
   for (let h = 0; h <= 9; h++) {
     for (let t = 0; t <= 9; t++) {
@@ -519,6 +727,19 @@ function computeDailyPrediction(rows, live, session) {
       if (breaks.includes(bk)) s += 3.0;
       if (mod10(h - t) === 1 || mod10(t - h) === 1) s += 0.6;
       if (POWER[h] === t || NATKHAT[h] === t) s += 0.5;
+
+      // Value ဘုံခွဲဂဏန်း (၂) လုံးလုံး တွဲမိရင် (ဥပမာ 76, 57, 63) အမှတ်ထပ်ပေါင်း
+      if (valueInfo.valuePoolSet.has(h) && valueInfo.valuePoolSet.has(t) && h !== t) {
+        s += 5.5;
+      }
+      // အမာကျန်ဂဏန်း + Value ဘုံဂဏန်း တွဲမိရင်လည်း အမှတ်ပေါင်း
+      if (
+        (strongRemSet.has(h) && valueInfo.valuePoolSet.has(t)) ||
+        (strongRemSet.has(t) && valueInfo.valuePoolSet.has(h))
+      ) {
+        s += 3.8;
+      }
+
       candidates.push({ num: `${h}${t}`, h, t, score: s });
     }
   }
@@ -536,6 +757,17 @@ function computeDailyPrediction(rows, live, session) {
       backups.push(numStr);
     }
   };
+
+  // Value ဘုံခွဲထဲမှ အကောင်းဆုံးအကွက် (၂) ကွက်ကို အရံထဲ ဦးစားပေးထည့်ခြင်း
+  for (const vp of valueInfo.topValuePairs) {
+    if (backups.length >= 2) break;
+    const rev = `${vp[1]}${vp[0]}`;
+    if (!used.has(vp) && !used.has(rev)) {
+      used.add(vp);
+      used.add(rev);
+      backups.push(vp);
+    }
+  }
 
   addBackup(`${POWER[mainPick.h]}${mainPick.t}`);
   addBackup(`${mainPick.h}${NATKHAT[mainPick.t]}`);
@@ -557,7 +789,8 @@ function computeDailyPrediction(rows, live, session) {
     main: mainNum,
     backups,
     pathee,
-    breaks
+    breaks,
+    valueInfo
   };
 }
 
@@ -686,7 +919,7 @@ function buildBaseHtml(logoUri, bodyContent) {
     box-shadow:
       0 0 30px rgba(168, 85, 247, 0.55),
       inset 0 0 28px rgba(168, 85, 247, 0.25);
-    padding: 36px 40px 30px;
+    padding: 30px 38px 24px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -705,35 +938,35 @@ function buildBaseHtml(logoUri, bodyContent) {
     font-size: 20px;
     pointer-events: none;
   }
-  .sp1 { top: 48px; left: 48px; }
-  .sp2 { top: 116px; right: 56px; color: #fbbf24; font-size: 24px; }
-  .sp3 { bottom: 136px; left: 54px; color: #c084fc; }
-  .sp4 { bottom: 112px; right: 52px; }
+  .sp1 { top: 44px; left: 46px; }
+  .sp2 { top: 108px; right: 54px; color: #fbbf24; font-size: 24px; }
+  .sp3 { bottom: 120px; left: 50px; color: #c084fc; }
+  .sp4 { bottom: 104px; right: 48px; }
 
   .header { text-align: center; z-index: 2; }
   .brand-row {
     display: inline-flex;
     align-items: center;
     gap: 14px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
   .logo-img {
-    width: 54px;
-    height: 54px;
+    width: 50px;
+    height: 50px;
     border-radius: 50%;
     border: 2.5px solid #c084fc;
     box-shadow: 0 0 16px rgba(192, 132, 252, 0.75);
     object-fit: cover;
   }
   .logo-fallback {
-    width: 54px; height: 54px; border-radius: 50%;
+    width: 50px; height: 50px; border-radius: 50%;
     background: linear-gradient(135deg, #9333ea, #4c1d95);
     border: 2.5px solid #c084fc;
     display: flex; align-items: center; justify-content: center;
-    font-weight: 800; font-size: 22px; color: #fff;
+    font-weight: 800; font-size: 20px; color: #fff;
   }
   .brand-name {
-    font-size: 31px;
+    font-size: 30px;
     font-weight: 800;
     letter-spacing: 0.6px;
     background: linear-gradient(90deg, #fde68a, #fbbf24, #f59e0b);
@@ -741,21 +974,20 @@ function buildBaseHtml(logoUri, bodyContent) {
     -webkit-text-fill-color: transparent;
   }
   .title {
-    font-size: 38px;
+    font-size: 36px;
     font-weight: 800;
     color: #ffffff;
-    line-height: 1.3;
+    line-height: 1.28;
     text-shadow: 0 0 18px rgba(192, 132, 252, 0.65);
-    margin-top: 2px;
   }
   .subtitle-pill {
     display: inline-block;
-    margin-top: 10px;
-    padding: 6px 26px;
+    margin-top: 8px;
+    padding: 5px 24px;
     border-radius: 999px;
     background: rgba(168, 85, 247, 0.22);
     border: 1.5px solid rgba(192, 132, 252, 0.55);
-    font-size: 22px;
+    font-size: 21px;
     font-weight: 700;
     color: #f3e8ff;
   }
@@ -767,27 +999,27 @@ function buildBaseHtml(logoUri, bodyContent) {
     justify-content: center;
     align-items: center;
     z-index: 2;
-    gap: 18px;
-    margin: 12px 0;
+    gap: 14px;
+    margin: 10px 0;
   }
 
   .hero-box {
     width: 100%;
-    max-width: 590px;
-    border-radius: 28px;
+    max-width: 600px;
+    border-radius: 26px;
     background: linear-gradient(180deg, rgba(30, 14, 62, 0.92), rgba(15, 7, 34, 0.96));
     border: 2.5px solid #fbbf24;
     box-shadow:
       0 0 26px rgba(251, 191, 36, 0.28),
       inset 0 0 24px rgba(168, 85, 247, 0.22);
-    padding: 20px 24px 16px;
+    padding: 16px 22px 12px;
     text-align: center;
   }
   .hero-label {
-    font-size: 25px;
+    font-size: 23px;
     font-weight: 700;
     color: #fbbf24;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
   .hero-number-row {
     display: inline-flex;
@@ -796,9 +1028,9 @@ function buildBaseHtml(logoUri, bodyContent) {
     gap: 16px;
   }
   .hero-number {
-    font-size: 130px;
+    font-size: 118px;
     font-weight: 900;
-    line-height: 1.02;
+    line-height: 1.0;
     letter-spacing: 6px;
     color: #ffffff;
     text-shadow:
@@ -806,35 +1038,35 @@ function buildBaseHtml(logoUri, bodyContent) {
       0 6px 18px rgba(0, 0, 0, 0.65);
   }
   .r-badge {
-    width: 62px;
-    height: 62px;
+    width: 58px;
+    height: 58px;
     border-radius: 50%;
     background: linear-gradient(135deg, #fde047, #f59e0b);
     color: #140826;
-    font-size: 36px;
+    font-size: 34px;
     font-weight: 900;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 0 20px rgba(251, 191, 36, 0.75);
-    margin-top: -16px;
+    margin-top: -14px;
   }
 
   .section-label {
-    font-size: 23px;
+    font-size: 21px;
     font-weight: 700;
     color: #e9d5ff;
     text-align: center;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
-  .backup-row { display: flex; gap: 16px; justify-content: center; }
+  .backup-row { display: flex; gap: 14px; justify-content: center; }
   .backup-pill {
     min-width: 110px;
-    padding: 10px 16px;
-    border-radius: 18px;
+    padding: 8px 16px;
+    border-radius: 16px;
     background: rgba(139, 92, 246, 0.2);
     border: 2px solid rgba(192, 132, 252, 0.65);
-    font-size: 38px;
+    font-size: 34px;
     font-weight: 800;
     text-align: center;
     color: #ffffff;
@@ -843,30 +1075,67 @@ function buildBaseHtml(logoUri, bodyContent) {
 
   .meta-grid {
     width: 100%;
-    max-width: 590px;
+    max-width: 600px;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 16px;
+    gap: 14px;
   }
   .meta-card {
-    border-radius: 20px;
+    border-radius: 18px;
     background: rgba(24, 11, 52, 0.85);
     border: 1.8px solid rgba(251, 191, 36, 0.55);
-    padding: 12px 18px;
+    padding: 10px 16px;
     text-align: center;
   }
   .meta-title {
-    font-size: 21px;
+    font-size: 19px;
     font-weight: 700;
     color: #fde68a;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
   }
   .meta-val {
-    font-size: 36px;
+    font-size: 32px;
     font-weight: 900;
     color: #ffffff;
     letter-spacing: 3px;
   }
+
+  .value-box {
+    width: 100%;
+    max-width: 600px;
+    border-radius: 18px;
+    background: rgba(18, 9, 44, 0.9);
+    border: 1.8px solid rgba(56, 189, 248, 0.6);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.16);
+    padding: 12px 18px;
+  }
+  .value-header {
+    font-size: 19px;
+    font-weight: 800;
+    color: #38bdf8;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .value-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #f3e8ff;
+  }
+  .value-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(139, 92, 246, 0.14);
+    border-radius: 10px;
+    padding: 5px 12px;
+  }
+  .v-lbl { color: #cbd5e1; font-size: 18px; }
+  .v-num { color: #ffffff; font-weight: 900; letter-spacing: 1.5px; }
+  .v-strong { color: #4ade80; font-weight: 900; letter-spacing: 1.5px; }
+  .v-weak { color: #fca5a5; font-weight: 800; letter-spacing: 1.5px; }
 
   .mi-grid {
     width: 100%;
@@ -934,24 +1203,24 @@ function buildBaseHtml(logoUri, bodyContent) {
     align-items: center;
     justify-content: center;
     gap: 14px;
-    padding-top: 14px;
+    padding-top: 12px;
     border-top: 1px solid rgba(192, 132, 252, 0.3);
     z-index: 2;
   }
   .footer-logo {
-    width: 42px;
-    height: 42px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     border: 2px solid #a855f7;
     object-fit: cover;
   }
   .footer-logo-fallback {
-    width: 42px; height: 42px; border-radius: 50%;
+    width: 40px; height: 40px; border-radius: 50%;
     background: #7e22ce; color: #fff; font-weight: 800;
     display: flex; align-items: center; justify-content: center;
   }
   .footer-link {
-    font-size: 24px;
+    font-size: 23px;
     font-weight: 700;
     color: #38bdf8;
     letter-spacing: 0.4px;
@@ -1011,10 +1280,8 @@ function buildGreetingHtml(type, logoUri, bgUri, dayName, displayDate, quote) {
       <rect width="800" height="1000" fill="url(#skyM)"/>
       <circle cx="400" cy="460" r="340" fill="url(#sunGlow)"/>
       <circle cx="400" cy="460" r="105" fill="#fef9c3" opacity="0.85"/>
-      <!-- တောင်တန်းများ -->
       <path d="M0 640 Q200 540 420 620 T800 590 L800 760 L0 760 Z" fill="#065f46" opacity="0.65"/>
       <path d="M0 690 Q240 610 480 680 T800 650 L800 790 L0 790 Z" fill="#064e3b" opacity="0.85"/>
-      <!-- ရွှေစေတီပုံရိပ် -->
       <g transform="translate(400, 665)" opacity="0.92">
         <rect x="-110" y="0" width="220" height="22" rx="4" fill="url(#goldStupa)"/>
         <rect x="-82" y="-20" width="164" height="22" rx="4" fill="url(#goldStupa)"/>
@@ -1022,11 +1289,9 @@ function buildGreetingHtml(type, logoUri, bgUri, dayName, displayDate, quote) {
         <polygon points="0,-245 -8,-172 8,-172" fill="#fef08a"/>
         <circle cx="0" cy="-248" r="6" fill="#ffffff"/>
       </g>
-      <!-- ရေပြင်နှင့် နေရောင်ပြန်ဟပ်မှု -->
       <rect x="0" y="700" width="800" height="300" fill="url(#waterM)"/>
       <ellipse cx="400" cy="760" rx="180" ry="26" fill="#fde047" opacity="0.28"/>
       <ellipse cx="400" cy="830" rx="120" ry="16" fill="#fde047" opacity="0.2"/>
-      <!-- ကြာပန်းနှင့် ကြာရွက်များ -->
       <g transform="translate(150, 860)">
         <ellipse cx="0" cy="18" rx="72" ry="22" fill="#15803d"/>
         <path d="M0 -36 Q18 -6 0 18 Q-18 -6 0 -36 Z" fill="#fbcfe8"/>
@@ -1043,7 +1308,6 @@ function buildGreetingHtml(type, logoUri, bgUri, dayName, displayDate, quote) {
         <path d="M-42 -4 Q-16 4 0 18 Q-36 22 -42 -4 Z" fill="#ec4899"/>
         <path d="M42 -4 Q16 4 0 18 Q36 22 42 -4 Z" fill="#ec4899"/>
       </g>
-      <!-- အပေါ်ပိုင်း သစ်ရွက်အရိပ် -->
       <path d="M0 0 Q140 80 260 20 Q180 120 0 160 Z" fill="#052e16" opacity="0.55"/>
       <path d="M800 0 Q660 80 540 20 Q620 120 800 160 Z" fill="#052e16" opacity="0.55"/>
     </svg>
@@ -1067,14 +1331,12 @@ function buildGreetingHtml(type, logoUri, bgUri, dayName, displayDate, quote) {
       <rect width="800" height="1000" fill="url(#skyN)"/>
       <circle cx="400" cy="380" r="280" fill="url(#moonGlow)"/>
       <circle cx="400" cy="380" r="76" fill="#fef9c3" opacity="0.92"/>
-      <!-- ကြယ်များ -->
       <circle cx="120" cy="140" r="3" fill="#fef08a"/>
       <circle cx="230" cy="210" r="2" fill="#ffffff"/>
       <circle cx="670" cy="160" r="3.5" fill="#fef08a"/>
       <circle cx="590" cy="250" r="2" fill="#ffffff"/>
       <circle cx="160" cy="330" r="2.5" fill="#e0e7ff"/>
       <circle cx="690" cy="360" r="2.5" fill="#fef08a"/>
-      <!-- တောင်နှင့် ရေပြင် -->
       <path d="M0 670 Q220 580 440 650 T800 620 L800 760 L0 760 Z" fill="#0f172a" opacity="0.9"/>
       <rect x="0" y="720" width="800" height="280" fill="#020617" opacity="0.92"/>
       <ellipse cx="400" cy="790" rx="160" ry="20" fill="#fde68a" opacity="0.22"/>
@@ -1278,6 +1540,16 @@ function buildDailyPredictHtml(logoUri, sessionLabel, dateStr, pred) {
   const backupHtml = pred.backups
     .map((n) => `<div class="backup-pill">${n}</div>`)
     .join("");
+
+  const vi = pred.valueInfo;
+  const remText = vi.remainingDigits.length ? vi.remainingDigits.join("") : "စုံပြီး";
+  const poolText = vi.valuePool.length ? vi.valuePool.join("") : "--";
+  const strongText = vi.strongRemaining.length ? vi.strongRemaining.join(" / ") : "--";
+  const weakText = vi.weakRemaining.length ? vi.weakRemaining.join(" / ") : "--";
+  const valueTitle = vi.isFallbackWeek
+    ? "AI Value ဘုံခွဲစနစ် (အပတ်သစ်အခြေခံ)"
+    : "AI Value ဘုံခွဲသုံးသပ်ချက် (Pw / နက္ခတ်)";
+
   const body = `
     <div class="header">
       <div class="brand-row">
@@ -1307,6 +1579,15 @@ function buildDailyPredictHtml(logoUri, sessionLabel, dateStr, pred) {
         <div class="meta-card">
           <div class="meta-title">ဘရိတ်အရံ</div>
           <div class="meta-val">${pred.breaks[0]} / ${pred.breaks[1]}</div>
+        </div>
+      </div>
+      <div class="value-box">
+        <div class="value-header">⚡ ${valueTitle}</div>
+        <div class="value-grid">
+          <div class="value-item"><span class="v-lbl">ကျန်ဂဏန်း</span><span class="v-num">${remText}</span></div>
+          <div class="value-item"><span class="v-lbl">Value ဘုံ</span><span class="v-num">${poolText}</span></div>
+          <div class="value-item"><span class="v-lbl">ကျန်အမာ</span><span class="v-strong">${strongText}</span></div>
+          <div class="value-item"><span class="v-lbl">အားနည်း</span><span class="v-weak">${weakText}</span></div>
         </div>
       </div>
     </div>
@@ -1514,7 +1795,7 @@ async function main() {
     return;
   }
 
-  // ၁။ မနက် / ညနေ တွက်ဂဏန်း
+  // ၁။ မနက် / ညနေ တွက်ဂဏန်း (Pw/နက္ခတ် Value ဘုံခွဲစနစ် အပါအဝင်)
   if (mode === "morning_predict" || mode === "evening_predict") {
     const [live, rows] = await Promise.all([fetchLiveData(), fetchHistoryRows()]);
     const isHoliday = live.holiday && String(live.holiday.status) === "1";
@@ -1527,9 +1808,18 @@ async function main() {
     const sessionLabel =
       session === "morning" ? "မနက်ပိုင်း (12:01)" : "ညနေပိုင်း (4:30)";
     const pred = computeDailyPrediction(rows, live, session);
+    const vi = pred.valueInfo;
 
     const html = buildDailyPredictHtml(logoUri, sessionLabel, dateStr, pred);
     const png = await renderPosterPng(html, 800, 1000);
+
+    const appearedStr = vi.appearedDigits.length ? vi.appearedDigits.join("") : "--";
+    const remStr = vi.remainingDigits.length ? vi.remainingDigits.join("") : "စုံပြီး";
+    const poolStr = vi.valuePool.length ? vi.valuePool.join("") : "--";
+    const strongStr = vi.strongRemaining.length ? vi.strongRemaining.join("/") : "--";
+    const weakStr = vi.weakRemaining.length ? vi.weakRemaining.join("/") : "--";
+    const pairsStr = vi.topValuePairs.length ? vi.topValuePairs.join(" - ") : "--";
+
     const caption =
       `🎯 <b>2D Formula မူဆိုက်</b>\n` +
       `📅 <b>${dateStr} • ${sessionLabel}</b>\n\n` +
@@ -1537,6 +1827,11 @@ async function main() {
       `🔷 <b>အရံဂဏန်း (၄) ကွက်:</b> ${pred.backups.join(", ")}\n` +
       `🔄 <b>ပတ်သီး (၂) လုံး:</b> ${pred.pathee[0]} / ${pred.pathee[1]}\n` +
       `💥 <b>ဘရိတ်အရံ:</b> ${pred.breaks[0]} / ${pred.breaks[1]}\n\n` +
+      `🧠 <b>AI Value ဘုံခွဲသုံးသပ်ချက်</b>\n` +
+      `• ထွက်ပြီးဂဏန်း: <code>${appearedStr}</code> | ကျန်: <code>${remStr}</code>\n` +
+      `• Value ဘုံဂဏန်း: <code>${poolStr}</code>\n` +
+      `• ကျန်ဂဏန်းအမာ: <b>${strongStr}</b> | အားနည်း: ${weakStr}\n` +
+      `• Value ခွေတွဲ: ${pairsStr}\n\n` +
       `📣 <b>${CHANNEL_NAME}</b>\n` +
       `🔗 ${CHANNEL_URL}`;
 
