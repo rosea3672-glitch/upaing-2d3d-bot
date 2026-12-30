@@ -5,6 +5,9 @@ const puppeteer = require("puppeteer");
 // === အခြေခံ Setting များ ===
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const CHANNEL_ID = process.env.CHANNEL_ID || "@upaing2D3Dchannell";
+const WORKER_URL = process.env.WORKER_URL || "https://upaing-2d-cron.rosea3672.workers.dev";
+const BOT_USERNAME = "@up2d_alert_noti_bot";
+
 const CHANNEL_NAME = "UPaing 2D/3D Channel";
 const CHANNEL_LINK = "t.me/upaing2D3Dchannell";
 const CHANNEL_URL = "https://t.me/upaing2D3Dchannell";
@@ -16,7 +19,6 @@ const POWER = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4];
 const NATKHAT = { 0: 7, 7: 0, 1: 8, 8: 1, 2: 4, 4: 2, 3: 5, 5: 3, 6: 9, 9: 6 };
 
 // === ဂဏန်းတစ်လုံးချင်းစီ၏ Pw / နက္ခတ် Value ဇယား ===
-// (လိုအပ်ပါက 2,3,4,5,6,7 Value များကို ဒီနေရာတွင် တိုက်ရိုက်ပြင်နိုင်သည်)
 const DIGIT_VALUE_MAP = {
   0: [5, 7, 9],
   1: [6, 8, 9, 3],
@@ -386,7 +388,6 @@ function computeWeeklyValueAnalysis(rows, todayStr, mmtDate, todayAM, session, h
     }
   }
 
-  // တနင်္လာမနက် (ယခုပတ် ဂဏန်းမထွက်သေးချိန်) ဆိုရင် နောက်ဆုံး ၃ ရက်စာ ယူတွက်မည်
   let isFallbackWeek = false;
   if (appearedOrder.length === 0) {
     isFallbackWeek = true;
@@ -406,7 +407,6 @@ function computeWeeklyValueAnalysis(rows, todayStr, mmtDate, todayAM, session, h
     if (!appearedSet.has(d)) remainingDigits.push(d);
   }
 
-  // ကျန်ဂဏန်းတစ်လုံးချင်းစီ၏ Value ထဲမှ ထွက်ပြီးသားဂဏန်းများသာ စစ်ထုတ်ခြင်း
   const valuePoolFreq = Array(10).fill(0);
   const valuePoolOrder = [];
   const valuePoolSet = new Set();
@@ -426,21 +426,17 @@ function computeWeeklyValueAnalysis(rows, todayStr, mmtDate, todayAM, session, h
     });
   }
 
-  // ကျန်ဂဏန်း အမာ (Strong) နှင့် အားနည်း (Weak) သုံးသပ်တွက်ချက်ခြင်း
   const recentRows = rows.slice(-15);
   const remainingRanked = remainingDigits.map((rem) => {
     const rawVals = DIGIT_VALUE_MAP[rem] || [POWER[rem], NATKHAT[rem]];
     const filteredVals = rawVals.filter((v) => appearedSet.has(v));
 
-    // ၁။ မူဆိုက်အမှတ် (Head + Tail)
     let strength = (headScore[rem] + tailScore[rem]) * 0.7;
-    // ၂။ ယခုပတ်အတွင်း ၎င်း၏ Value ဂဏန်းများ ဆင်းထားမှုအား (Value ဆင်းပြီး မူရင်းဆင်းရန် ဖိအား)
     strength += filteredVals.length * 4.0;
     filteredVals.forEach((v) => {
       strength += appearedFreq[v] * 1.8;
-      if (latestDigits.has(v)) strength += 3.5; // လတ်တလောထွက်ဂဏန်း (ဥပမာ 76) ထဲ Value ပါနေရင် ပိုမာ
+      if (latestDigits.has(v)) strength += 3.5;
     });
-    // ၃။ ပြီးခဲ့တဲ့ ၁၅ ရက်အတွင်း ဘယ်လောက်ကြာအောင် ပျောက်နေလဲ
     let absentDays = 0;
     for (let i = recentRows.length - 1; i >= 0; i--) {
       const r = recentRows[i];
@@ -465,7 +461,6 @@ function computeWeeklyValueAnalysis(rows, todayStr, mmtDate, todayAM, session, h
     weakRemaining = remainingRanked.slice(split).map((x) => x.digit);
   }
 
-  // Value ဘုံခွဲဂဏန်းများမှ 2D အကွက်များ (ခွေတွဲ) ထုတ်ယူခြင်း
   const valuePairs = [];
   for (let i = 0; i < valuePoolOrder.length; i++) {
     for (let j = i + 1; j < valuePoolOrder.length; j++) {
@@ -642,7 +637,6 @@ function computeDailyPrediction(rows, live, session) {
   scanTargetCol(targetHeadCol, headScore);
   scanTargetCol(targetTailCol, tailScore);
 
-  // === တစ်ပတ်စာ ကျန်ဂဏန်း Value (Pw/နက္ခတ်) ဘုံခွဲစနစ် ပေါင်းထည့်တွက်ချက်ခြင်း ===
   const valueInfo = computeWeeklyValueAnalysis(
     rows,
     today,
@@ -653,7 +647,6 @@ function computeDailyPrediction(rows, live, session) {
     tailScore
   );
 
-  // Value ဘုံဂဏန်းများနှင့် အမာကျန်ဂဏန်းများကို အမှတ်မြှင့်ပေးခြင်း
   valueInfo.valuePool.forEach((d) => {
     const boost = 3.2 + valueInfo.valuePoolFreq[d] * 1.6;
     addScore(headScore, d, boost);
@@ -728,11 +721,9 @@ function computeDailyPrediction(rows, live, session) {
       if (mod10(h - t) === 1 || mod10(t - h) === 1) s += 0.6;
       if (POWER[h] === t || NATKHAT[h] === t) s += 0.5;
 
-      // Value ဘုံခွဲဂဏန်း (၂) လုံးလုံး တွဲမိရင် (ဥပမာ 76, 57, 63) အမှတ်ထပ်ပေါင်း
       if (valueInfo.valuePoolSet.has(h) && valueInfo.valuePoolSet.has(t) && h !== t) {
         s += 5.5;
       }
-      // အမာကျန်ဂဏန်း + Value ဘုံဂဏန်း တွဲမိရင်လည်း အမှတ်ပေါင်း
       if (
         (strongRemSet.has(h) && valueInfo.valuePoolSet.has(t)) ||
         (strongRemSet.has(t) && valueInfo.valuePoolSet.has(h))
@@ -758,7 +749,6 @@ function computeDailyPrediction(rows, live, session) {
     }
   };
 
-  // Value ဘုံခွဲထဲမှ အကောင်းဆုံးအကွက် (၂) ကွက်ကို အရံထဲ ဦးစားပေးထည့်ခြင်း
   for (const vp of valueInfo.topValuePairs) {
     if (backups.length >= 2) break;
     const rev = `${vp[1]}${vp[0]}`;
@@ -1703,10 +1693,45 @@ async function renderPosterPng(html, width = 800, height = 1000) {
   }
 }
 
-async function sendTelegramPhoto(pngBuffer, caption) {
-  if (!BOT_TOKEN) throw new Error("BOT_TOKEN is missing!");
+// ======================================================
+// Multi-Channel Public Broadcast Engine
+// ======================================================
+async function fetchRegisteredChannels() {
+  try {
+    const res = await fetch(`${WORKER_URL}/channels`, {
+      headers: { Authorization: `Bearer ${BOT_TOKEN}` }
+    });
+    if (!res.ok) {
+      console.warn("Could not fetch registered channels:", res.status);
+      return [];
+    }
+    const data = await res.json();
+    return Array.isArray(data.channels) ? data.channels : [];
+  } catch (e) {
+    console.warn("Worker channel fetch error:", e.message);
+    return [];
+  }
+}
+
+async function removeDeadChannel(chatId) {
+  try {
+    await fetch(`${WORKER_URL}/remove-channel`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${BOT_TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ chat_id: chatId })
+    });
+    console.log("Removed dead channel from KV:", chatId);
+  } catch (e) {
+    console.warn("Failed to remove dead channel:", e.message);
+  }
+}
+
+async function sendPhotoBuffer(chatId, pngBuffer, caption) {
   const form = new FormData();
-  form.append("chat_id", CHANNEL_ID);
+  form.append("chat_id", String(chatId));
   form.append("caption", caption);
   form.append("parse_mode", "HTML");
   form.append("photo", new Blob([pngBuffer], { type: "image/png" }), "poster.png");
@@ -1715,11 +1740,89 @@ async function sendTelegramPhoto(pngBuffer, caption) {
     method: "POST",
     body: form
   });
-  const data = await res.json();
-  if (!res.ok || !data.ok) {
-    throw new Error(`Telegram API Error: ${JSON.stringify(data)}`);
+  return res.json();
+}
+
+async function sendPhotoByFileId(chatId, fileId, caption) {
+  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: String(chatId),
+      photo: fileId,
+      caption,
+      parse_mode: "HTML"
+    })
+  });
+  return res.json();
+}
+
+async function sendTelegramPhoto(pngBuffer, caption) {
+  if (!BOT_TOKEN) throw new Error("BOT_TOKEN is missing!");
+
+  const sentChatIds = new Set();
+  let cachedFileId = null;
+  let successCount = 0;
+
+  // ၁။ ပင်မ Channel (@upaing2D3Dchannell) ဆီ အရင်တင်ပြီး file_id ယူမည်
+  const mainRes = await sendPhotoBuffer(CHANNEL_ID, pngBuffer, caption);
+  if (mainRes.ok && mainRes.result) {
+    successCount++;
+    sentChatIds.add(String(CHANNEL_ID));
+    if (mainRes.result.chat && mainRes.result.chat.id) {
+      sentChatIds.add(String(mainRes.result.chat.id));
+    }
+    const photos = Array.isArray(mainRes.result.photo) ? mainRes.result.photo : [];
+    if (photos.length > 0) {
+      cachedFileId = photos[photos.length - 1].file_id;
+    }
+    console.log("Posted to Main Channel! Message ID:", mainRes.result.message_id);
+  } else {
+    console.error("Main Channel post failed:", JSON.stringify(mainRes));
   }
-  console.log("Posted successfully! Message ID:", data.result.message_id);
+
+  // ၂။ Public Bot ကို Admin ခန့်ထားသော တခြား Channel အားလုံးဆီ ဆက်တိုက်ဖြန့်တင်မည်
+  const extraChannels = await fetchRegisteredChannels();
+  console.log(`Found ${extraChannels.length} registered public channels.`);
+
+  for (const rawId of extraChannels) {
+    const cid = String(rawId).trim();
+    if (!cid || sentChatIds.has(cid)) continue;
+    sentChatIds.add(cid);
+
+    try {
+      const res = cachedFileId
+        ? await sendPhotoByFileId(cid, cachedFileId, caption)
+        : await sendPhotoBuffer(cid, pngBuffer, caption);
+
+      if (res.ok) {
+        successCount++;
+        if (!cachedFileId && res.result && Array.isArray(res.result.photo) && res.result.photo.length) {
+          cachedFileId = res.result.photo[res.result.photo.length - 1].file_id;
+        }
+      } else {
+        console.warn(`Failed to post to ${cid}:`, res.error_code, res.description);
+        if (
+          res.error_code === 403 ||
+          (res.error_code === 400 &&
+            /chat not found|need administrator rights|not enough rights|CHANNEL_PRIVATE/i.test(
+              res.description || ""
+            ))
+        ) {
+          await removeDeadChannel(cid);
+        }
+      }
+    } catch (e) {
+      console.warn(`Error sending to ${cid}:`, e.message);
+    }
+
+    await sleep(120);
+  }
+
+  if (successCount === 0) {
+    throw new Error("Failed to post to any channel!");
+  }
+  console.log(`Broadcast completed! Total channels posted: ${successCount}`);
 }
 
 async function pollOfficialResult(timePrefix, isManual) {
@@ -1757,6 +1860,14 @@ async function pollOfficialResult(timePrefix, isManual) {
   return { skip: true, reason: "Result not ready" };
 }
 
+function buildFooterCaption() {
+  return (
+    `📣 <b>${CHANNEL_NAME}</b>\n` +
+    `🔗 ${CHANNEL_URL}\n` +
+    `🤖 မိမိ Channel တွင် Auto တင်ရန်: ${BOT_USERNAME}`
+  );
+}
+
 async function main() {
   const mode = resolveMode();
   const isManual = Boolean(MANUAL_MODE);
@@ -1788,8 +1899,7 @@ async function main() {
       `📅 <b>${dayName} • ${displayDate}</b>\n\n` +
       `🙏 ${quote.main.replace(/\n/g, " ")}\n` +
       `✨ ${quote.bottom.replace(/\n/g, " ")}\n\n` +
-      `📣 <b>${CHANNEL_NAME}</b>\n` +
-      `🔗 ${CHANNEL_URL}`;
+      buildFooterCaption();
 
     await sendTelegramPhoto(png, caption);
     return;
@@ -1832,8 +1942,7 @@ async function main() {
       `• Value ဘုံဂဏန်း: <code>${poolStr}</code>\n` +
       `• ကျန်ဂဏန်းအမာ: <b>${strongStr}</b> | အားနည်း: ${weakStr}\n` +
       `• Value ခွေတွဲ: ${pairsStr}\n\n` +
-      `📣 <b>${CHANNEL_NAME}</b>\n` +
-      `🔗 ${CHANNEL_URL}`;
+      buildFooterCaption();
 
     await sendTelegramPhoto(png, caption);
     return;
@@ -1865,8 +1974,7 @@ async function main() {
       `🎉 <b>${titleText}: ${res.twod}</b>\n` +
       `📅 <b>${res.date} • ${sessionLabel}</b>\n` +
       `📊 SET: <code>${res.set}</code> | Value: <code>${res.value}</code>\n\n` +
-      `📣 <b>${CHANNEL_NAME}</b>\n` +
-      `🔗 ${CHANNEL_URL}`;
+      buildFooterCaption();
 
     await sendTelegramPhoto(png, caption);
     return;
@@ -1902,8 +2010,7 @@ async function main() {
       `📅 <b>${mi.date} • ${sessionLabel}</b>\n\n` +
       `🔹 <b>Modern:</b> <code>${mi.modern}</code>\n` +
       `🔹 <b>Internet:</b> <code>${mi.internet}</code>\n\n` +
-      `📣 <b>${CHANNEL_NAME}</b>\n` +
-      `🔗 ${CHANNEL_URL}`;
+      buildFooterCaption();
 
     await sendTelegramPhoto(png, caption);
     return;
@@ -1923,8 +2030,7 @@ async function main() {
       `🔥 <b>ပတ်သီးအားကောင်း:</b> ${wk.pathee[0]} / ${wk.pathee[1]}\n` +
       `💥 <b>bk အားကောင်း:</b> ${wk.breaks[0]} / ${wk.breaks[1]}\n` +
       `🎯 <b>မွေးဂဏန်း:</b> (${wk.mway.join(" - ")}) မွေး\n\n` +
-      `📣 <b>${CHANNEL_NAME}</b>\n` +
-      `🔗 ${CHANNEL_URL}`;
+      buildFooterCaption();
 
     await sendTelegramPhoto(png, caption);
     return;
